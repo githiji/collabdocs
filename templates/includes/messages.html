@@ -1,0 +1,10 @@
+{% if messages %}
+    <div class="space-y-2 mb-6" role="status">
+        {% for message in messages %}
+            <div class="flex items-center justify-between px-4 py-3 rounded-md border text-sm {% if 'error' in message.tags %}bg-red-50 border-red-200 text-red-800{% elif 'success' in message.tags %}bg-emerald-50 border-emerald-200 text-emerald-800{% else %}bg-blue-50 border-blue-200 text-blue-800{% endif %}" data-alert>
+                <span>{{ message }}</span>
+                <button type="button" class="ml-4 font-semibold opacity-70 hover:opacity-100" data-dismiss-alert aria-label="Dismiss">&times;</button>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Delete {{ document.title }} — CollabDocs{% endblock %}
+
+{% block content %}
+<section class="bg-white border border-slate-200 rounded-xl p-6 max-w-lg mx-auto">
+    <h1 class="text-2xl font-semibold text-slate-900">Delete Document</h1>
+    <p class="mt-2 text-sm text-slate-600">
+        Are you sure you want to permanently delete <span class="font-semibold text-slate-900">"{{ document.title }}"</span>?
+        This action cannot be undone.
+    </p>
+
+    <form method="post" class="mt-6 flex items-center gap-3">
+        {% csrf_token %}
+        <button type="submit" class="px-4 py-2 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-700">
+            Delete Document
+        </button>
+        <a href="{% url 'documents:detail' document.pk %}" class="px-4 py-2 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">
+            Cancel
+        </a>
+    </form>
+</section>
+{% endblock %}

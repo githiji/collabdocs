@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ document.title }} — CollabDocs{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css">
+{% endblock %}
+
+{% block content %}
+<section class="space-y-4">
+    <div class="bg-white border border-slate-200 rounded-xl p-4 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="min-w-0">
+                <a href="{% url 'documents:list' %}" class="inline-flex items-center text-sm text-slate-600 hover:text-slate-900">
+                    &larr; Back to dashboard
+                </a>
+                <h1 class="mt-1 text-2xl font-bold text-slate-900 truncate">{{ document.title }}</h1>
+                <p class="mt-1 text-xs text-slate-500">
+                    Owner: {{ document.owner.username }}
+                    <span aria-hidden="true">&middot;</span>
+                    Last modified <span id="document-updated-at">{{ document.updated_at|date:"M j, Y, H:i" }} UTC</span>
+                    {% if not is_owner %}
+                        <span aria-hidden="true">&middot;</span>
+                        <strong>{{ role|title }}</strong>
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                {% if can_edit %}
+                    <span
+                        id="save-status"
+                        class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        Saved
+                    </span>
+                    <button
+                        type="button"
+                        id="save-button"
+                        class="px-3.5 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-60"
+                    >
+                        Save
+                    </button>
+                    <a href="{% url 'documents:rename' document.pk %}" class="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                        Rename
+                    </a>
+                {% endif %}
+                {% if is_owner %}
+                    <a href="{% url 'documents:delete' document.pk %}" class="px-3 py-1.5 rounded-md border border-red-200 text-sm font-medium text-red-700 hover:bg-red-50">
+                        Delete
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div
+        id="editor-shell"
+        class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden"
+        data-save-url="{% url 'documents:update_content' document.pk %}"
+        data-read-only="{% if can_edit %}false{% else %}true{% endif %}"
+    >
+        {% if can_edit %}{% csrf_token %}{% endif %}
+        <div id="quill-editor" class="collabdocs-editor"></div>
+    </div>
+
+    <section
+        id="ai-assistant"
+        class="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5"
+        aria-labelledby="ai-assistant-heading"
+        data-summarize-url="{% url 'ai_assistant:summarize' document.pk %}"
+        data-ask-url="{% url 'ai_assistant:ask' document.pk %}"
+        data-improve-url="{% url 'ai_assistant:improve' document.pk %}"
+        data-extract-url="{% url 'ai_assistant:extract' document.pk %}"
+        data-calculate-url="{% url 'ai_assistant:calculate' document.pk %}"
+        data-can-edit="{% if can_edit %}true{% else %}false{% endif %}"
+    >
+        <form id="ai-csrf-form" hidden>{% csrf_token %}</form>
+        <div>
+            <h2 id="ai-assistant-heading" class="text-lg font-semibold text-slate-900">AI Document Assistant</h2>
+            <p class="mt-1 text-sm text-slate-600">Ask about this document, extract key information, or calculate a value.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <button type="button" data-ai-action="summarize" class="px-3 py-2 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">
+                Summarize document
+            </button>
+            <button type="button" data-ai-action="extract" class="px-3 py-2 rounded-md border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-100">
+                Extract information
+            </button>
+        </div>
+
+        <form id="ai-question-form" class="space-y-2">
+            <label for="ai-question" class="block text-sm font-medium text-slate-700">Ask about this document</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <input id="ai-question" type="text" maxlength="1000" required placeholder="What are the key conclusions?" class="flex-1">
+                <button type="submit" class="px-4 py-2 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">Ask question</button>
+            </div>
+        </form>
+
+        {% if can_edit %}
+            <form id="ai-improve-form" class="space-y-2">
+                <label for="ai-passage" class="block text-sm font-medium text-slate-700">Improve selected text</label>
+                <textarea id="ai-passage" rows="3" maxlength="5000" placeholder="Select text in the editor or enter a short passage." class="w-full"></textarea>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="ai-writing-style" class="sm:w-48">
+                        <option value="clarity">Improve clarity</option>
+                        <option value="grammar">Correct grammar</option>
+                        <option value="professional">Professional tone</option>
+                        <option value="concise">Make concise</option>
+                        <option value="rewrite">Rewrite, same meaning</option>
+                    </select>
+                    <button id="ai-use-selection" type="button" class="px-3 py-2 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">Use editor selection</button>
+                    <button type="submit" class="px-4 py-2 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">Suggest improvement</button>
+                </div>
+            </form>
+        {% endif %}
+
+        <form id="ai-calculation-form" class="space-y-2">
+            <label for="ai-expression" class="block text-sm font-medium text-slate-700">Calculator</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <input id="ai-expression" type="text" maxlength="200" required placeholder="(125 + 25) * 10%" class="flex-1">
+                <button type="submit" class="px-4 py-2 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">Calculate</button>
+            </div>
+        </form>
+
+        <div id="ai-loading" class="hidden text-sm text-slate-500" role="status">Working…</div>
+        <div id="ai-result-panel" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+                <h3 class="font-medium text-slate-900">Assistant response</h3>
+                <button id="ai-copy-response" type="button" class="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-700 hover:bg-white">Copy response</button>
+            </div>
+            <pre id="ai-response" class="whitespace-pre-wrap break-words text-sm text-slate-800 font-sans"></pre>
+            {% if can_edit %}
+                <button id="ai-insert-suggestion" type="button" class="hidden px-3 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">Insert accepted suggestion</button>
+            {% endif %}
+        </div>
+        <p id="ai-error" class="hidden text-sm text-red-700" role="alert"></p>
+    </section>
+
+    {% if is_owner %}
+        <section class="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4" aria-labelledby="sharing-heading">
+            <div>
+                <h2 id="sharing-heading" class="text-lg font-semibold text-slate-900">Sharing</h2>
+                <p class="text-xs text-slate-500">Only registered users can be invited. You remain the document owner.</p>
+            </div>
+            <form method="post" action="{% url 'documents:share' document.pk %}" class="flex flex-col sm:flex-row sm:items-end gap-3">
+                {% csrf_token %}
+                <div class="flex-1">
+                    <label for="{{ share_form.email.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">{{ share_form.email.label }}</label>
+                    {{ share_form.email }}
+                    {% if share_form.email.errors %}<p class="mt-1 text-xs text-red-600">{{ share_form.email.errors|join:", " }}</p>{% endif %}
+                </div>
+                <div class="sm:w-36">
+                    <label for="{{ share_form.permission.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-1">Permission</label>
+                    {{ share_form.permission }}
+                    {% if share_form.permission.errors %}<p class="mt-1 text-xs text-red-600">{{ share_form.permission.errors|join:", " }}</p>{% endif %}
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">Share document</button>
+            </form>
+
+            {% if shares %}
+                <ul class="divide-y divide-slate-200 border border-slate-200 rounded-lg">
+                    {% for share in shares %}
+                        <li class="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div>
+                                <p class="text-sm font-medium text-slate-900">{{ share.shared_with.email }}</p>
+                                <p class="text-xs text-slate-500">Shared as {{ share.get_permission_display }}</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <form method="post" action="{% url 'documents:share_permission' document.pk share.pk %}" class="flex items-center gap-2">
+                                    {% csrf_token %}
+                                    <label class="sr-only" for="share-permission-{{ share.pk }}">Permission for {{ share.shared_with.email }}</label>
+                                    <select id="share-permission-{{ share.pk }}" name="permission" class="!w-auto">
+                                        <option value="viewer" {% if share.permission == "viewer" %}selected{% endif %}>Viewer</option>
+                                        <option value="editor" {% if share.permission == "editor" %}selected{% endif %}>Editor</option>
+                                    </select>
+                                    <button type="submit" class="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100">Update</button>
+                                </form>
+                                <form method="post" action="{% url 'documents:share_revoke' document.pk share.pk %}" data-confirm="Revoke access for {{ share.shared_with.email }}?">
+                                    {% csrf_token %}
+                                    <button type="submit" class="px-3 py-1.5 rounded-md border border-red-200 text-xs font-medium text-red-700 hover:bg-red-50">Revoke</button>
+                                </form>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-sm text-slate-500">This document has not been shared.</p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    <section class="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5" aria-labelledby="attachments-heading">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h2 id="attachments-heading" class="text-lg font-semibold text-slate-900">Attachments</h2>
+                <p class="text-xs text-slate-500">
+                    Allowed formats: PDF, DOCX, XLSX, CSV, TXT, PNG, JPG/JPEG (max 10 MB).
+                </p>
+            </div>
+        </div>
+
+        {% if can_edit %}
+        <form
+            method="post"
+            action="{% url 'documents:attachment_upload' document.pk %}"
+            enctype="multipart/form-data"
+            class="flex flex-col sm:flex-row sm:items-start gap-3"
+        >
+            {% csrf_token %}
+            <div class="flex-1">
+                <label for="{{ attachment_form.file.id_for_label }}" class="sr-only">Upload attachment</label>
+                {{ attachment_form.file }}
+                {% if attachment_form.file.errors %}
+                    <p class="mt-1.5 text-xs text-red-600">{{ attachment_form.file.errors|join:", " }}</p>
+                {% endif %}
+                {% if attachment_form.non_field_errors %}
+                    <p class="mt-1.5 text-xs text-red-600">{{ attachment_form.non_field_errors|join:", " }}</p>
+                {% endif %}
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 shrink-0">
+                Upload
+            </button>
+        </form>
+        {% endif %}
+
+        {% if attachments %}
+            <ul class="divide-y divide-slate-200 border border-slate-200 rounded-lg">
+                {% for attachment in attachments %}
+                    <li class="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-slate-900 truncate">{{ attachment.original_filename }}</p>
+                            <p class="text-xs text-slate-500">
+                                {{ attachment.file_size|filesizeformat }}
+                                <span aria-hidden="true">&middot;</span>
+                                Uploaded {{ attachment.uploaded_at|date:"M j, Y, H:i" }} UTC
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            <a
+                                href="{% url 'documents:attachment_download' document.pk attachment.pk %}"
+                                class="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                            >
+                                Download
+                            </a>
+                            {% if can_edit %}
+                            <form
+                                method="post"
+                                action="{% url 'documents:attachment_delete' document.pk attachment.pk %}"
+                                class="inline"
+                                data-confirm="Delete attachment &quot;{{ attachment.original_filename }}&quot;?"
+                            >
+                                {% csrf_token %}
+                                <button
+                                    type="submit"
+                                    class="px-3 py-1.5 rounded-md border border-red-200 text-xs font-medium text-red-700 hover:bg-red-50"
+                                >
+                                    Delete
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-sm text-slate-500">No attachments uploaded yet.</p>
+        {% endif %}
+    </section>
+</section>
+
+{{ document.content|json_script:"document-initial-content" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+<script src="{% static 'js/editor.js' %}"></script>
+<script src="{% static 'js/ai-assistant.js' %}"></script>
+{% endblock %}

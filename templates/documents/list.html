@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Documents — CollabDocs{% endblock %}
+
+{% block content %}
+<section class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">Documents</h1>
+            <p class="mt-1 text-sm text-slate-600">
+                Create, rename, organize, and manage your CollabDocs files.
+            </p>
+        </div>
+        <a href="{% url 'documents:create' %}" class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">
+            + New Document
+        </a>
+    </div>
+
+    <section class="space-y-3" aria-labelledby="my-documents-heading">
+        <h2 id="my-documents-heading" class="text-lg font-semibold text-slate-900">My Documents</h2>
+        {% if documents %}
+        <div class="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
+            {% for doc in documents %}
+                <div class="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-slate-50">
+                    <div class="min-w-0">
+                        <a href="{% url 'documents:detail' doc.pk %}" class="text-base font-semibold text-slate-900 hover:text-blue-600 block truncate">
+                            {{ doc.title }}
+                        </a>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Last modified {{ doc.updated_at|timesince }} ago
+                            <span aria-hidden="true">&middot;</span>
+                            {{ doc.updated_at|date:"M j, Y, H:i" }} UTC
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <a href="{% url 'documents:detail' doc.pk %}" class="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                            Open
+                        </a>
+                        <a href="{% url 'documents:rename' doc.pk %}?next={{ request.path|urlencode }}" class="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                            Rename
+                        </a>
+                        <form method="post" action="{% url 'documents:delete' doc.pk %}" class="inline" data-confirm="Delete &quot;{{ doc.title }}&quot; permanently?">
+                            {% csrf_token %}
+                            <button type="submit" class="px-3 py-1.5 rounded-md border border-red-200 text-xs font-medium text-red-700 hover:bg-red-50">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center">
+            <h2 class="text-lg font-semibold text-slate-900">No documents yet</h2>
+            <p class="mt-2 text-sm text-slate-600 max-w-md mx-auto">
+                You haven't created any documents yet. Start by creating your first document.
+            </p>
+            <div class="mt-5">
+                <a href="{% url 'documents:create' %}" class="inline-flex items-center px-4 py-2 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">
+                    + Create your first document
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="space-y-3" aria-labelledby="shared-documents-heading">
+        <h2 id="shared-documents-heading" class="text-lg font-semibold text-slate-900">Shared With Me</h2>
+        {% if shared_shares %}
+            <div class="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
+                {% for share in shared_shares %}
+                    <div class="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-slate-50">
+                        <div class="min-w-0">
+                            <a href="{% url 'documents:detail' share.document.pk %}" class="text-base font-semibold text-slate-900 hover:text-blue-600 block truncate">
+                                {{ share.document.title }}
+                            </a>
+                            <p class="mt-1 text-xs text-slate-500">
+                                Owner: {{ share.document.owner.username }}
+                                <span aria-hidden="true">&middot;</span>
+                                {{ share.get_permission_display }}
+                                <span aria-hidden="true">&middot;</span>
+                                Updated {{ share.document.updated_at|date:"M j, Y, H:i" }} UTC
+                            </p>
+                        </div>
+                        <a href="{% url 'documents:detail' share.document.pk %}" class="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100 shrink-0">
+                            Open
+                        </a>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="bg-white border border-dashed border-slate-300 rounded-xl p-6 text-sm text-slate-500">
+                No documents have been shared with you.
+            </p>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

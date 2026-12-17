@@ -1,0 +1,23 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}CollabDocs{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    {% include "includes/navbar.html" %}
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
+        {% include "includes/messages.html" %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="{% static 'js/app.js' %}" defer></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>
